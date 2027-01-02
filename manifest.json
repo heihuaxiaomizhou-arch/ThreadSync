@@ -1,30 +1,19 @@
 {
   "manifest_version": 3,
   "name": "会话轻刷新 · ChatGPT",
-  "version": "0.7.4",
-  "description": "在当前标签内更新 ChatGPT 原生会话，核对最新消息，保留阅读位置与文字草稿。",
-  "permissions": [
-    "activeTab",
-    "scripting"
+  "version": "0.9.0",
+  "description": "在当前标签、内置 ChatGPT 侧边栏或 PWA 窗口内更新原生会话，核对最新消息，保留阅读位置与文字草稿。",
+  "permissions": ["scripting", "sidePanel", "declarativeNetRequestWithHostAccess", "contextMenus"],
+  "host_permissions": ["https://chatgpt.com/*"],
+  "side_panel": { "default_path": "sidepanel.html" },
+  "content_scripts": [
+    { "matches": ["https://chatgpt.com/*"], "js": ["refresh.js"], "world": "MAIN", "all_frames": true, "run_at": "document_idle" },
+    { "matches": ["https://chatgpt.com/*"], "js": ["bridge.js"], "world": "ISOLATED", "all_frames": true, "run_at": "document_idle" }
   ],
   "action": {
-    "default_title": "轻刷新当前会话",
-    "default_icon": {
-      "16": "icons/16.png",
-      "20": "icons/20.png",
-      "24": "icons/24.png",
-      "32": "icons/32.png",
-      "40": "icons/40.png",
-      "48": "icons/48.png"
-    }
+    "default_title": "轻刷新当前会话 · 非 ChatGPT 标签页可打开或轻刷新侧边栏",
+    "default_icon": { "16": "icons/16.png", "20": "icons/20.png", "24": "icons/24.png", "32": "icons/32.png", "40": "icons/40.png", "48": "icons/48.png" }
   },
-  "background": {
-    "service_worker": "refresh.js"
-  },
-  "icons": {
-    "16": "icons/16.png",
-    "32": "icons/32.png",
-    "48": "icons/48.png",
-    "128": "icons/128.png"
-  }
+  "background": { "service_worker": "refresh.js" },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
 }

@@ -4,20 +4,38 @@
 
 **ThreadSync** 是一个轻量级 Chrome / Edge（Manifest V3）扩展。当你在电脑端已打开某条 `https://chatgpt.com/c/…` 会话，随后在其他设备上继续了这条对话并完成回复生成后，点击浏览器工具栏的 **「轻刷新当前会话」** 图标，即可通过 ChatGPT 网页自带的查询客户端与站内路由同步最新原生回复，无需整页刷新，并尽量保留当前文字草稿、阅读位置与侧栏位置。
 
-- **当前版本**：`0.7.4`
-- **发布下载**：[GitHub Releases (v0.7.4)](https://github.com/heihuaxiaomizhou-arch/ThreadSync/releases/tag/v0.7.4)（直链：[ThreadSync-0.7.4.zip](https://github.com/heihuaxiaomizhou-arch/ThreadSync/releases/download/v0.7.4/ThreadSync-0.7.4.zip)）
+- **当前版本**：[v0.9.0](https://github.com/heihuaxiaomizhou-arch/ThreadSync/releases/tag/v0.9.0)（内置 Chrome 侧边栏 + 主页/PWA 轻刷新版）
+- **下载地址**：[GitHub Releases](https://github.com/heihuaxiaomizhou-arch/ThreadSync/releases/latest)
 - **版本说明**：[CHANGELOG.md](CHANGELOG.md)
 - **隐私政策**：[PRIVACY.md](PRIVACY.md)
 - **图标许可**：[icons/LICENSE.txt](icons/LICENSE.txt)
 
 ---
 
+## Chrome 侧边栏与网页应用（PWA）使用
+
+> 为什么不能直接刷新“其他第三方扩展”打开的 ChatGPT 侧边栏？  
+> Chrome 安全隔离机制严格禁止扩展 A 向扩展 B 的 `chrome-extension://` 侧边栏及其内部 iframe 注入脚本。因此从 `0.9.0` 起，ThreadSync **自带 ChatGPT 侧边栏**，让你边看 PDF 或网页边在右侧使用 ChatGPT 并享受和主页面一致的轻刷新反馈。
+
+### 使用内置 ChatGPT 侧边栏（推荐）
+
+1. 在 `chrome://extensions/` 重新加载 `0.9.0` 版本，并确认网站访问权限允许 **`https://chatgpt.com/*`**。
+2. 当你在左侧查看本地 PDF 或其他网页时：
+   - **打开侧边栏**：点击一次工具栏的 **「会话轻刷新 · ChatGPT」** 图标（或右键图标选择 **「打开 ChatGPT 侧边栏」**，也可在 Chrome 侧边栏下拉菜单选择本扩展）。
+   - **轻刷新并查看反馈**：侧边栏打开后，进入任意已有会话（`https://chatgpt.com/c/…`），等手机端回复生成完毕，**直接点击浏览器工具栏的本扩展图标**（或点侧边栏右上角的绿色 **「轻刷新」** 按钮），侧边栏顶部会出现与主页面完全一致的深青色状态反馈提示（如「正在核对当前会话…」「已同步到最新原生回复，可继续提问」）。
+3. 如果侧边栏提示未登录，请先在普通 Chrome 标签页登录 `https://chatgpt.com/` 后重新打开侧边栏。
+
+### 普通标签页与 Chrome PWA 窗口
+
+- **普通 ChatGPT 标签页**：直接点击浏览器工具栏图标即可轻刷新。
+- **Chrome 网页应用（PWA）与窄分屏窗口**（宽度 ≤ 760px）：页面右上角会自动显示绿色 **「轻刷新」** 按钮，点按钮或点工具栏菜单图标均可触发。
+
 ## 安装与更新
 
-### 手动安装（从 GitHub Release）
+### 手动安装
 
-1. 前往 [GitHub Releases](https://github.com/heihuaxiaomizhou-arch/ThreadSync/releases/tag/v0.7.4) 下载 `ThreadSync-0.7.4.zip`（建议核对发布页提供的 SHA-256 校验值）。
-2. 将压缩包解压到一个**固定、长期保留的目录**（例如 `ThreadSync` 文件夹），确保该目录内直接包含 `manifest.json`、`refresh.js` 和 `icons/`。
+1. 前往 [GitHub Releases](https://github.com/heihuaxiaomizhou-arch/ThreadSync/releases/latest) 下载 `ThreadSync-0.9.0.zip`。
+2. 将压缩包解压到一个**固定、长期保留的目录**（例如 `ThreadSync` 文件夹），确保该目录内直接包含 `manifest.json`、`refresh.js`、`sidepanel.html`、`sidepanel.js`、`bridge.js` 和 `icons/`。
    > 已解压加载的扩展会持续依赖该本地目录，安装后请勿删除或移动文件夹。
 3. 在浏览器地址栏打开 `chrome://extensions/`（Edge 请打开 `edge://extensions/`），开启右上角 **开发者模式**。
 4. 点击 **加载已解压的扩展程序**，选中包含 `manifest.json` 的目录。
@@ -69,10 +87,10 @@
 
 ### 工作原理
 
-- 扩展仅在用户手动点击工具栏图标时，通过 `activeTab` 和 `scripting` 权限在当前标签页主世界（`MAIN` world）运行一次 `refreshConversation` 检查流程。
+- 在 chatgpt.com 页面内注册侧栏按钮。仅点击时发起核对。工具栏使用 scripting 在目标页面执行，侧栏按钮直接使用所在网页的原生会话逻辑。
 - 插件会查找与地址栏会话 ID 唯一匹配的网页前端查询缓存，调用网页自身的 `refetchQueries` 重新获取当前会话树，并沿服务器返回的 `current_node` 向上定位最近一条可见、已完成的助手回复 ID。
 - 若页面原生列表尚未显示该回复，插件会通过网页自带的站内路由临时定位到 `?messageId=<最新回复ID>`，待原生列表呈现该消息后再恢复原 URL，随后核对消息稳定性、草稿一致性并恢复阅读及侧栏滚动位置。
-- 插件**不**调用整页 `location.reload()`、**不**伪造或注入预览消息、**不**自动提交表单，也**不**运行后台轮询或常驻内容脚本。
+- 插件**不**调用整页 `location.reload()`、**不**伪造或注入预览消息、**不**自动提交表单，也**不**运行后台轮询。
 
 ### 兼容性与边界限制
 
@@ -84,15 +102,15 @@
 
 ---
 
-## 0.7.4 验证范围说明
+## 0.9.0 验证范围
 
 - **已完成验证**：
-  - 语法检查（`node --check refresh.js`）与 16 项模拟回归测试（`node tests/native-check.cjs`）全部通过。
-  - 在 Chrome 中实测旧标签页可取回缺失回复，且原生消息 ID 与轮次 ID 与两个对照标签页一致。
-  - 已通过两行纯文本草稿保留、上翻阅读位置恢复与侧栏滚动位置恢复检查。
+  - 语法检查（`refresh.js`、`sidepanel.js`、`bridge.js`）全部通过。
+  - `tests/native-check.cjs` 共 18 项原生同步模拟回归场景全部通过。
+  - `tests/sidebar-check.cjs` 内置侧边栏触发、跨域来源校验、PDF 标签页工具栏联动、PWA 与 DOM 自愈模拟测试全部通过。
+  - Chrome 旧版普通标签页已实测取回缺失回复，两行纯文本草稿保留、上翻阅读位置恢复与侧栏滚动位置恢复通过检查。
 - **尚未验证范围**：
-  - 尚未在同步后实际发送续聊消息以验证服务端对话分支衔接。
-  - 尚未通过手机端发送消息开展跨设备端到端实测。
+  - `v0.9.0` 内置 Chrome 侧边栏跨设备端到端实测及同步后发送续聊消息的服务端分支衔接验证。
 
 ---
 
@@ -108,7 +126,10 @@
 
 ```bash
 node --check refresh.js
+node --check sidepanel.js
+node --check bridge.js
 node tests/native-check.cjs
+node tests/sidebar-check.cjs
 ```
 
 ---

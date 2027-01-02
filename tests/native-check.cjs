@@ -5,18 +5,24 @@ const path = require("node:path");
 const source = fs.readFileSync(path.resolve(__dirname, "..", "refresh.js"), "utf8");
 assert.doesNotMatch(source,/\.reload\(|\.attachShadow\(|\.innerHTML\s*=|\.submit\(|\.requestSubmit\(|fetch\(|\.setState\(/);
 let action, run;
-const chrome = {action:{onClicked:{addListener(fn){action=fn}}}, scripting:{executeScript:async options=>{run=options.func}}};
-vm.runInNewContext(source,{chrome});
+const chrome = {action:{onClicked:{addListener(fn){action=fn}},setBadgeText:async()=>{},setTitle:async()=>{}},
+  scripting:{executeScript:async options=>{
+    if(options.target.allFrames)return [];
+    run=options.func;
+    return [{frameId:0}];
+  }}};
+vm.runInNewContext(source,{chrome,clearTimeout,setTimeout:fn=>setTimeout(fn,4000).unref()});
 (async()=>{
   await action({url:"https://example.org/c/demo",id:1});
   assert.equal(run,undefined);
   await action({url:"https://chatgpt.com/c/demo",id:3});
-  for(const name of ["new","same","end","move","type","navigate","offline","error","empty","branch","late","generation","timeout","attachment","missing","regression"])await test(name);
+  for(const name of ["new","same","end","move","type","navigate","offline","error","empty","branch","late","generation","timeout","attachment","missing","regression","panel","hidden"])await test(name);
 })();
 
 async function test(mode){
   const url="https://chatgpt.com/c/demo?original=1#read";
   const window=new EventTarget(),document=new EventTarget(), location=new URL(url);
+  document.hidden=mode==="panel"||mode==="hidden";
   const notice={setAttribute(){},style:{},remove(){this.gone=true}};
   let now=0,paths=[],calls=0,restored=false;
   const form={querySelector:()=>mode==="attachment"?{}:null,querySelectorAll:()=>[]};
@@ -63,8 +69,14 @@ async function test(mode){
   const env={window,document,location,navigator:{onLine:mode!=='offline'},AbortController,URL,Event,getComputedStyle:()=>({overflowY:'auto'}),performance:{now:()=>now},
     setTimeout(cb,ms){if(ms===15000){if(mode==='timeout')cb();return}if(ms===4000)return;now+=ms;if(mode==='late'&&restored&&now===1100)box.scrollTop=330;cb()},clearTimeout(){}};
   const fn=vm.runInNewContext('('+run.toString()+')',env);
-  await fn();
-  const ok=['new','end','late','move'].includes(mode);
+  const status=await fn(mode==="panel");
+  if(mode==="hidden"){
+    assert.equal(calls,0);
+    assert.equal(notice.textContent,undefined);
+    return console.log("PASS hidden toolbar skipped");
+  }
+  if(mode==="panel")assert.equal(status,"已同步");
+  const ok=['new','end','late','move','panel'].includes(mode);
   assert.equal(notice.textContent.includes("已同步到最新原生回复"),ok,mode+' '+notice.textContent);
   assert.equal(editor.innerText,'a\n二');
   assert.equal(location.href,mode==='navigate'?'https://chatgpt.com/c/other?original=1#read':url);
